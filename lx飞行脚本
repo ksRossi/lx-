@@ -1,0 +1,204 @@
+-- FlyController.lua
+-- 人物飞行控制脚本
+-- 功能：点击按钮使人物飞行，通过输入框调整飞行速度
+
+local FlyController = {}
+
+-- 初始化函数
+function FlyController:Start()
+    -- 初始化变量
+    self.isFlying = false
+    self.flySpeed = 5.0  -- 默认飞行速度
+    self.originalGravity = 0  -- 存储原始重力值
+    
+    -- 获取组件
+    self.characterController = self.gameObject:GetComponent(CharacterController)
+    
+    -- 如果没有CharacterController，尝试获取Rigidbody
+    if not self.characterController then
+        self.rigidbody = self.gameObject:GetComponent(Rigidbody)
+    end
+    
+    -- 查找UI元素（假设已经通过Unity编辑器赋值）
+    -- 或者在这里动态创建UI
+    
+    -- 初始化UI
+    self:InitializeUI()
+    
+    -- 打印初始化信息
+    print("飞行控制器初始化完成")
+    print("初始飞行速度: " .. self.flySpeed)
+end
+
+-- 初始化UI
+function FlyController:InitializeUI()
+    -- 注意：在实际使用中，您需要在Unity编辑器中创建UI并绑定到脚本
+    -- 这里我们假设UI元素已经创建并绑定
+    
+    -- 获取UI元素（这里使用伪代码，实际中需要通过GameObject.Find等方式获取）
+    -- self.flyButton = GameObject.Find("FlyButton"):GetComponent(Button)
+    -- self.speedInput = GameObject.Find("SpeedInput"):GetComponent(InputField)
+    
+    -- 添加按钮点击事件监听
+    -- self.flyButton.onClick:AddListener(function() self:ToggleFlight() end)
+    
+    -- 添加输入框值改变监听
+    -- self.speedInput.onValueChanged:AddListener(function(value) self:UpdateSpeed(value) end)
+    -- self.speedInput.text = tostring(self.flySpeed)
+    
+    -- 由于Lua在Unity中通常通过XLua等框架使用，UI事件绑定方式可能不同
+    -- 这里我们创建一个简单的控制台输出替代方案
+    print("UI初始化完成（在实际项目中请使用Unity的UI系统）")
+end
+
+-- 每帧更新
+function FlyController:Update()
+    -- 如果正在飞行，应用飞行移动
+    if self.isFlying then
+        self:ApplyFlightMovement()
+    end
+    
+    -- 检测按键输入作为备用控制方式
+    self:CheckInput()
+end
+
+-- 切换飞行状态
+function FlyController:ToggleFlight()
+    self.isFlying = not self.isFlying
+    
+    if self.isFlying then
+        self:StartFlying()
+    else
+        self:StopFlying()
+    end
+    
+    print("飞行状态: " .. (self.isFlying and "飞行中" or "已降落"))
+end
+
+-- 开始飞行
+function FlyController:StartFlying()
+    -- 保存原始重力设置
+    if self.rigidbody then
+        self.originalGravity = self.rigidbody.useGravity
+        self.rigidbody.useGravity = false
+    end
+    
+    -- 禁用角色控制器的重力（如果存在）
+    if self.characterController then
+        -- CharacterController通常通过脚本控制重力
+        print("开始飞行 - 禁用重力效果")
+    end
+    
+    -- 添加飞行视觉效果
+    self:AddFlightEffects()
+end
+
+-- 停止飞行
+function FlyController:StopFlying()
+    -- 恢复重力设置
+    if self.rigidbody then
+        self.rigidbody.useGravity = self.originalGravity
+    end
+    
+    -- 移除飞行效果
+    self:RemoveFlightEffects()
+end
+
+-- 应用飞行移动
+function FlyController:ApplyFlightMovement()
+    -- 获取输入方向
+    local horizontal = Input.GetAxis("Horizontal") or 0
+    local vertical = Input.GetAxis("Vertical") or 0
+    
+    -- 计算移动向量
+    local moveDirection = Vector3(horizontal, 0, vertical)
+    
+    -- 添加上升/下降控制
+    local rise = 0
+    if Input.GetKey(KeyCode.Space) then
+        rise = 1  -- 上升
+    elseif Input.GetKey(KeyCode.LeftControl) then
+        rise = -1  -- 下降
+    end
+    
+    moveDirection.y = rise
+    
+    -- 标准化向量并应用速度
+    if moveDirection.magnitude > 0 then
+        moveDirection:Normalize()
+        moveDirection = moveDirection * self.flySpeed * Time.deltaTime
+        
+        -- 应用移动
+        if self.characterController then
+            self.characterController:Move(moveDirection)
+        elseif self.rigidbody then
+            self.rigidbody:MovePosition(self.transform.position + moveDirection)
+        else
+            -- 如果没有物理组件，直接移动Transform
+            self.transform:Translate(moveDirection, Space.World)
+        end
+    end
+end
+
+-- 更新飞行速度
+function FlyController:UpdateSpeed(newSpeed)
+    -- 尝试将输入值转换为数字
+    local speed = tonumber(newSpeed)
+    
+    if speed then
+        -- 限制速度范围
+        speed = math.max(0.1, math.min(speed, 50.0))
+        self.flySpeed = speed
+        print("飞行速度已更新: " .. self.flySpeed)
+    else
+        print("错误：请输入有效的数字")
+    end
+end
+
+-- 检查按键输入（备用控制）
+function FlyController:CheckInput()
+    -- 按F键切换飞行
+    if Input.GetKeyDown(KeyCode.F) then
+        self:ToggleFlight()
+    end
+    
+    -- 使用+/-键调整速度
+    if Input.GetKeyDown(KeyCode.Plus) or Input.GetKeyDown(KeyCode.Equals) then
+        self.flySpeed = self.flySpeed + 1.0
+        print("飞行速度增加至: " .. self.flySpeed)
+    elseif Input.GetKeyDown(KeyCode.Minus) then
+        self.flySpeed = math.max(0.5, self.flySpeed - 1.0)
+        print("飞行速度减少至: " .. self.flySpeed)
+    end
+end
+
+-- 添加飞行视觉效果
+function FlyController:AddFlightEffects()
+    -- 在实际项目中，这里可以添加粒子效果、声音等
+    print("飞行效果已激活")
+    
+    -- 示例：改变材质颜色表示飞行状态
+    local renderer = self.gameObject:GetComponent(Renderer)
+    if renderer then
+        self.originalColor = renderer.material.color
+        renderer.material.color = Color.cyan
+    end
+end
+
+-- 移除飞行效果
+function FlyController:RemoveFlightEffects()
+    -- 恢复原始视觉效果
+    local renderer = self.gameObject:GetComponent(Renderer)
+    if renderer and self.originalColor then
+        renderer.material.color = self.originalColor
+    end
+    
+    print("飞行效果已取消")
+end
+
+-- 显示控制说明
+function FlyController:OnGUI()
+    -- 在实际的Unity项目中，使用UI系统而不是OnGUI
+    -- 这里仅作为简单示例
+    
+    -- 显示
