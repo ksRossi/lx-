@@ -1,0 +1,147 @@
+-- Roblox 多功能脚本 - 飞行/穿墙/无限跳
+-- 作者: ksRossi
+-- 版本: 1.0
+
+-- 加载Rayfield UI库
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- 创建窗口
+local Window = Rayfield:CreateWindow({
+    Name = "多功能脚本 v1.0",
+    LoadingTitle = "正在加载...",
+    LoadingSubtitle = "多功能脚本",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "多功能脚本配置",
+        FileName = "配置"
+    },
+    Discord = {
+        Enabled = false,
+        Invite = "noinvitelink",
+        RememberJoins = true
+    },
+    KeySystem = false,
+    KeySettings = {
+        Title = "授权系统",
+        Subtitle = "输入密钥",
+        Note = "无需密钥",
+        FileName = "密钥",
+        SaveKey = true,
+        GrabKeyFromSite = false,
+        Key = {"免费使用"}
+    }
+})
+
+-- 用户信息标签页
+local UserTab = Window:CreateTab("用户信息", 4483362458)
+
+-- 显示用户信息
+local Player = game:GetService("Players").LocalPlayer
+local AccountAge = Player.AccountAge
+local AccountAgeInYears = math.floor(AccountAge / 365)
+
+local UserInfoSection = UserTab:CreateSection("账户信息")
+UserTab:CreateLabel("用户名: " .. Player.Name)
+UserTab:CreateLabel("显示名: " .. Player.DisplayName)
+UserTab:CreateLabel("用户ID: " .. Player.UserId)
+UserTab:CreateLabel("账户年龄: " .. AccountAge .. " 天 (" .. AccountAgeInYears .. " 年)")
+UserTab:CreateLabel("会员状态: " .. (Player.MembershipType == Enum.MembershipType.Premium and "Premium" or "免费"))
+
+local GameInfoSection = UserTab:CreateSection("游戏信息")
+UserTab:CreateLabel("游戏ID: " .. game.GameId)
+UserTab:CreateLabel("游戏名称: " .. game:GetService("MarketplaceService"):GetProductInfo(game.GameId).Name)
+UserTab:CreateLabel("服务器位置: " .. game.JobId)
+
+-- 功能标签页
+local MainTab = Window:CreateTab("主要功能", 4483345998)
+
+-- 飞行功能
+local FlySection = MainTab:CreateSection("飞行功能")
+
+local Flying = false
+local FlySpeed = 50
+local BodyVelocity
+local BodyGyro
+local FlyConnection
+
+local FlyToggle = MainTab:CreateToggle({
+    Name = "飞行模式",
+    CurrentValue = false,
+    Flag = "FlyToggle",
+    Callback = function(Value)
+        Flying = Value
+        
+        if Flying then
+            -- 获取玩家角色
+            local Character = Player.Character or Player.CharacterAdded:Wait()
+            local Humanoid = Character:WaitForChild("Humanoid")
+            local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+            
+            -- 创建飞行物理对象
+            BodyVelocity = Instance.new("BodyVelocity")
+            BodyGyro = Instance.new("BodyGyro")
+            
+            BodyVelocity.Parent = HumanoidRootPart
+            BodyGyro.Parent = HumanoidRootPart
+            
+            BodyVelocity.MaxForce = Vector3.new(100000, 100000, 100000)
+            BodyVelocity.Velocity = Vector3.new(0, 0, 0)
+            
+            BodyGyro.MaxTorque = Vector3.new(100000, 100000, 100000)
+            BodyGyro.CFrame = HumanoidRootPart.CFrame
+            
+            Humanoid.PlatformStand = true
+            
+            -- 飞行控制
+            FlyConnection = game:GetService("RunService").Heartbeat:Connect(function()
+                if not Flying or not BodyVelocity or not BodyGyro then
+                    return
+                end
+                
+                local direction = Vector3.new()
+                local UIS = game:GetService("UserInputService")
+                
+                if UIS:IsKeyDown(Enum.KeyCode.W) then
+                    direction = direction + (HumanoidRootPart.CFrame.LookVector * FlySpeed)
+                end
+                if UIS:IsKeyDown(Enum.KeyCode.S) then
+                    direction = direction - (HumanoidRootPart.CFrame.LookVector * FlySpeed)
+                end
+                if UIS:IsKeyDown(Enum.KeyCode.A) then
+                    direction = direction - (HumanoidRootPart.CFrame.RightVector * FlySpeed)
+                end
+                if UIS:IsKeyDown(Enum.KeyCode.D) then
+                    direction = direction + (HumanoidRootPart.CFrame.RightVector * FlySpeed)
+                end
+                if UIS:IsKeyDown(Enum.KeyCode.Space) then
+                    direction = direction + Vector3.new(0, FlySpeed, 0)
+                end
+                if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
+                    direction = direction - Vector3.new(0, FlySpeed, 0)
+                end
+                
+                BodyVelocity.Velocity = direction
+                BodyGyro.CFrame = HumanoidRootPart.CFrame
+            end)
+            
+            Rayfield:Notify({
+                Title = "飞行模式",
+                Content = "飞行已启用！\nWASD: 移动\n空格: 上升\nCtrl: 下降",
+                Duration = 3,
+                Image = 4483362458
+            })
+        else
+            -- 关闭飞行
+            if BodyVelocity then
+                BodyVelocity:Destroy()
+            end
+            if BodyGyro then
+                BodyGyro:Destroy()
+            end
+            if FlyConnection then
+                FlyConnection:Disconnect()
+            end
+            
+            local Character = Player.Character
+            if Character then
+                local Humanoid = Character:FindFir
